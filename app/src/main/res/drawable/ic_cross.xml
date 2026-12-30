@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- たすき掛け。4つの数を結ぶ線。108dp の安全領域(中央66dp)に収める -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path android:strokeColor="#FFFFFF" android:strokeWidth="6" android:pathData="M38,38 L70,70" />
+    <path android:strokeColor="#F0A03C" android:strokeWidth="6" android:pathData="M70,38 L38,70" />
+    <path android:fillColor="#FFFFFF" android:pathData="M29,38 a9,9 0 1,0 18,0 a9,9 0 1,0 -18,0 Z M61,70 a9,9 0 1,0 18,0 a9,9 0 1,0 -18,0 Z" />
+    <path android:fillColor="#F0A03C" android:pathData="M61,38 a9,9 0 1,0 18,0 a9,9 0 1,0 -18,0 Z M29,70 a9,9 0 1,0 18,0 a9,9 0 1,0 -18,0 Z" />
+</vector>
