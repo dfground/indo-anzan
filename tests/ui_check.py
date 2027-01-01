@@ -1,5 +1,5 @@
 """画面の確認。実行: python3 tests/ui_check.py [画像の保存先]
-エラーと見切れがないこと、7つの技と仕上げを最後まで解けること、記録が守られることを見る。"""
+エラーと見切れがないこと、全部の技と仕上げを最後まで解けること、記録が守られることを見る。"""
 import functools, http.server, json, os, sys, threading
 from playwright.sync_api import sync_playwright
 
@@ -49,7 +49,7 @@ with sync_playwright() as pw:
                     enter(x * y); assert pg.inner_text("#okmsg").startswith("正解"); assert pg.is_hidden("#tell"); pg.clock.run_for(900)
             assert "4問正解" in pg.inner_text("#score"); look(f"end_{id}") if id == "teens" else None
             pg.click("#toHome")
-        L = log(); assert len(L) == 35 and all(e[1] == "l" and 2400 < e[6] < 4000 for e in L), L[:6]
+        L = log(); assert len(L) == 50 and all(e[1] == "l" and 2400 < e[6] < 4000 for e in L), L[:6]
         # 仕上げ: 4回。答えるたびに技を示す
         seen2 = False
         for r in range(4):
@@ -60,25 +60,25 @@ with sync_playwright() as pw:
                 multi = pg.locator(".trick").count() > 1
                 if i == 1 or multi and not seen2: look("mix2" if multi else "mix")
                 seen2 |= multi; pg.click("#next")
-        look("end_mix"); assert len(log()) == 55 and sum(e[1] == "m" for e in log()) == 20
+        look("end_mix"); assert len(log()) == 70 and sum(e[1] == "m" for e in log()) == 20
         # 裏にあるあいだは時間に数えない
         hide = "v=>{Object.defineProperty(document,'hidden',{value:v,configurable:true});document.dispatchEvent(new Event('visibilitychange'))}"
         pg.click("#again"); pg.clock.run_for(1000); pg.evaluate(hide, True); pg.clock.run_for(60000); pg.evaluate(hide, False)
         enter(5); assert log()[-1][6] < 4500, log()[-1]
         # 戻るボタンと、途中でやめたときの記録
         assert pg.evaluate("appBack()") is True and pg.is_visible("#home") and pg.evaluate("appBack()") is False
-        pg.reload(); assert len(log()) == 56 and "4/5" in pg.inner_text("#list"); look("home1")
+        pg.reload(); assert len(log()) == 71 and "4/5" in pg.inner_text("#list"); look("home1")
         # 書き出し、取り込み
-        pg.click("#goData"); pg.click("#copy"); s = pg.input_value("#io"); assert len(json.loads(s)["log"]) == 56; look("data")
-        pg.click("#take"); assert "0問" in pg.inner_text("#ioMsg") and len(log()) == 56
+        pg.click("#goData"); pg.click("#copy"); s = pg.input_value("#io"); assert len(json.loads(s)["log"]) == 71; look("data")
+        pg.click("#take"); assert "0問" in pg.inner_text("#ioMsg") and len(log()) == 71
         pg.evaluate("localStorage.clear()"); pg.reload(); pg.click("#goData"); pg.fill("#io", s); pg.click("#take")
-        assert "56問" in pg.inner_text("#ioMsg") and log() == json.loads(s)["log"]
-        pg.fill("#io", s[:-5]); pg.click("#take"); assert "読み取れません" in pg.inner_text("#ioMsg") and len(log()) == 56
+        assert "71問" in pg.inner_text("#ioMsg") and log() == json.loads(s)["log"]
+        pg.fill("#io", s[:-5]); pg.click("#take"); assert "読み取れません" in pg.inner_text("#ioMsg") and len(log()) == 71
         # 読めない記録を上書きしない
         bad = s[:-9]; pg.evaluate("([k,v])=>localStorage.setItem(k,v)", [KEY, bad]); pg.reload(); assert pg.is_visible("#homeWarn"); look("broken")
         pg.click("#mix"); enter(5); assert pg.evaluate(f"localStorage.getItem('{KEY}')") == bad
         pg.click("#quit"); pg.click("#goData"); pg.click("#copy"); assert pg.input_value("#io") == bad
-        pg.fill("#io", s); pg.click("#take"); assert len(log()) == 57 and pg.evaluate("localStorage.getItem('indo.log.broken')") == bad and pg.is_hidden("#dataWarn")
+        pg.fill("#io", s); pg.click("#take"); assert len(log()) == 72 and pg.evaluate("localStorage.getItem('indo.log.broken')") == bad and pg.is_hidden("#dataWarn")
         # 保存できないときは知らせる
         pg.evaluate("() => { Storage.prototype.setItem = () => { throw new Error('full') } }"); pg.click("#dataBack"); pg.click("#mix"); enter(5); pg.click("#quit"); assert "保存できません" in pg.inner_text("#homeWarn")
         assert not errs, errs
