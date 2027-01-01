@@ -2,8 +2,9 @@
 const assert = require('assert');
 const { TRICKS, POOL, byId, usable, questions, stat, weights, mix } = require('../app/src/main/assets/tricks.js');
 
-const total = s => s.op === 'join' ? +s.parts.map(p => p[0]).join('') : s.parts.map(p => +p[0]).reduce((x, y) => s.op === '+' ? x + y : x - y);
-const value = e => Function('return ' + e.replace(/×/g, '*'))();
+const calc = { '+': (x, y) => x + y, '-': (x, y) => x - y, '×': (x, y) => x * y };
+const total = s => s.op === 'join' ? +s.parts.map(p => p[0]).join('') : s.parts.map(p => +p[0]).reduce(calc[s.op]);
+const value = e => Function('return ' + e.replace(/×/g, '*').replace(/÷/g, '/'))();
 
 // 使える数の全部で、手順の答えと途中の式が正しいこと
 for (const x of TRICKS) {
@@ -12,19 +13,21 @@ for (const x of TRICKS) {
   for (let a = 11; a < 100; a++) for (let b = 11; b < 100; b++) if (a % 10 && b % 10 && x.fits(a, b)) {
     const s = x.steps(a, b);
     assert.strictEqual(total(s), a * b, `${x.id} ${a}x${b}`);
-    for (const [, e, v] of s.lines) if (/^[\d×+()-]+$/.test(e)) assert.strictEqual(value(e), +v, `${x.id} ${a}x${b} ${e}`);
+    for (const [, e, v] of s.lines) if (/^[\d×÷+()-]+$/.test(e)) assert.strictEqual(value(e), +v, `${x.id} ${a}x${b} ${e}`);
   }
 }
 // 例題の値
-const answers = { teens: 238, tens: 2021, units: 2516, near: 9408, eleven: 473, diff: 2496, cross: 943 };
+const answers = { teens: 238, tens: 2021, units: 2516, near: 9408, eleven: 473, diff: 2496, five: 630, round: 1833, same: 1978, cross: 943 };
 for (const x of TRICKS) assert.strictEqual(x.ex[0] * x.ex[1], answers[x.id]);
 
 // たすき掛けの問題には、ほかの技が使えない
 for (const [a, b] of POOL.cross) assert(!TRICKS.some(x => x.id !== 'cross' && x.fits(a, b)));
-assert.deepStrictEqual(usable(93, 97).map(x => x.id), ['tens', 'near']);
+assert.deepStrictEqual(usable(93, 97).map(x => x.id), ['tens', 'near', 'same']);
+// 広く使える技の問題には、もっと速い技が使えない
+for (const x of TRICKS.filter(x => x.broad)) for (const [a, b] of POOL[x.id]) assert(usable(a, b).every(y => y.broad), `${x.id} ${a}x${b}`);
 
 // 出題: 5問、重複なし、同じ技は2問まで
-for (let i = 0; i < 3000; i++) for (const q of [mix([]), questions(Array(5).fill(TRICKS[i % 7].id))]) {
+for (let i = 0; i < 3000; i++) for (const q of [mix([]), questions(Array(5).fill(TRICKS[i % TRICKS.length].id))]) {
   assert.strictEqual(q.length, 5);
   assert.strictEqual(new Set(q.map(x => Math.min(x.a, x.b) + 'x' + Math.max(x.a, x.b))).size, 5);
   for (const x of q) assert(byId(x.id).fits(x.a, x.b) && x.a % 10 && x.b % 10);

@@ -1,7 +1,10 @@
 // 技、出題、手順、集計。画面には触らない
-// steps(a,b) は {lines:[[説明, 式, 値, 色]], parts:[[文字, 色]], op}。op は parts のつなぎ方: 'join' は並べる、'+' と '-' は計算する
+// steps(a,b) は {lines:[[説明, 式, 値, 色]], parts:[[文字, 色]], op}。op は parts のつなぎ方: 'join' は並べる、'+'、'-'、'×' は計算する
 // 色 a は左(大きい位)、b は右(小さい位)、c は中央
 const t = n => Math.floor(n / 10), u = n => n % 10, pad = n => String(n).padStart(2, '0');
+
+// 一の位が9か1。11は「11を掛ける」で扱う
+const edge = n => n !== 11 && (u(n) === 9 || u(n) === 1);
 
 const TRICKS = [
   { id: 'teens', name: '11から19同士', ex: [17, 14],
@@ -49,6 +52,27 @@ const TRICKS = [
       ['真ん中の数と、そこからの差を出す', `${Math.min(a, b)}と${Math.max(a, b)}の真ん中`, `${m}、差${d}`, ''],
       ['真ん中の数を2回掛ける', `${m}×${m}`, m * m, 'a'],
       ['差を2回掛ける', `${d}×${d}`, d * d, 'b']] }; } },
+  { id: 'five', name: '5と偶数', ex: [35, 18],
+    when: '片方の一の位が5で、もう片方が偶数のとき',
+    why: ['(10a+5)×2b = (20a+10)×b', '片方を2倍、もう片方を半分にしても、積は変わりません。5で終わる数は、2倍すると一の位が0になります。'],
+    fits: (a, b) => (u(a) === 5 && b % 2 === 0) || (u(b) === 5 && a % 2 === 0),
+    steps: (a, b) => { const [f, e] = u(a) === 5 ? [a, b] : [b, a]; return { op: '×', parts: [[f * 2, 'a'], [e / 2, 'b']], lines: [
+      ['5で終わる数を2倍', `${f}×2`, f * 2, 'a'],
+      ['偶数を半分', `${e}÷2`, e / 2, 'b']] }; } },
+  { id: 'round', name: 'きりのいい数にして戻す', ex: [39, 47], broad: true,
+    when: '片方の一の位が9か1のとき',
+    why: ['(m-1)×n = m×n - n', '(m+1)×n = m×n + n', 'm が10の倍数です。1つ分だけ多く、または少なく掛けて、あとで戻します。'],
+    fits: (a, b) => edge(a) || edge(b),
+    steps: (a, b) => { const [x, n] = edge(a) ? [a, b] : [b, a], up = u(x) === 9, m = up ? x + 1 : x - 1; return { op: up ? '-' : '+', parts: [[m * n, 'a'], [n, 'b']], lines: [
+      [`${x}を${m}にして掛ける`, `${m}×${n}`, m * n, 'a'],
+      [up ? '1つ分多いので、引いて戻す' : '1つ分足りないので、足して戻す', `1×${n}`, n, 'b']] }; } },
+  { id: 'same', name: '十の位が同じ', ex: [43, 46], broad: true,
+    when: '十の位が同じとき(20台から90台)',
+    why: ['(10a+c)×(10a+d) = 10a×(10a+c+d) + c×d', '「11から19同士」と同じ考え方です。10倍の代わりに、20倍から90倍をします。'],
+    fits: (a, b) => t(a) === t(b) && a > 20,
+    steps: (a, b) => ({ op: '+', parts: [[(a + u(b)) * t(a) * 10, 'a'], [u(a) * u(b), 'b']], lines: [
+      [`片方に、もう片方の一の位を足して${t(a) * 10}倍`, `(${a}+${u(b)})×${t(a) * 10}`, (a + u(b)) * t(a) * 10, 'a'],
+      ['一の位同士を掛ける', `${u(a)}×${u(b)}`, u(a) * u(b), 'b']] }) },
   { id: 'cross', name: 'たすき掛け', ex: [23, 41],
     when: 'どんな数でも。ほかの技が使えないときに使う',
     why: ['(10a+b)×(10c+d) = 100×a×c + 10×(a×d+b×c) + b×d', '大きい位から足していくと、途中の数を覚えやすくなります。'],
@@ -60,12 +84,16 @@ const TRICKS = [
 ];
 const byId = id => TRICKS.find(x => x.id === id);
 
-// その数に使える特別な技。1つもなければ、たすき掛け
+// その数に使える技の全部。1つもなければ、たすき掛け
 const usable = (a, b) => { const s = TRICKS.filter(x => x.id !== 'cross' && x.fits(a, b)); return s.length ? s : [byId('cross')]; };
 
 // 技ごとに出せる数の組。一の位が0の数は出さない
+// broad は広く使える技。もっと速い技が使える数は、その練習に回す
 const POOL = Object.fromEntries(TRICKS.map(x => [x.id, []]));
-for (let a = 11; a < 100; a++) for (let b = 11; b < 100; b++) if (u(a) && u(b)) for (const x of usable(a, b)) POOL[x.id].push([a, b]);
+for (let a = 11; a < 100; a++) for (let b = 11; b < 100; b++) if (u(a) && u(b)) {
+  const s = usable(a, b), best = s.filter(x => !x.broad);
+  for (const x of best.length ? best : s) POOL[x.id].push([a, b]);
+}
 
 const pickOne = (list, rnd) => list[Math.floor(rnd() * list.length)];
 const key = ([a, b]) => Math.min(a, b) + 'x' + Math.max(a, b);
